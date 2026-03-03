@@ -1,11 +1,23 @@
 ﻿#pragma kernel CSMain
 
+// 热力图纹理，用于存储计算结果
 RWTexture2D<float> heatmapTexture;
+// 纹理尺寸
 float2 texSize;
 
+// 敌人位置缓冲区
 StructuredBuffer<float2> enemyPositions;
+// 敌人数量
 int enemyCount;
 
+/**
+ * @brief 计算热力图的计算着色器主函数
+ * 
+ * 该函数为每个像素点计算基于敌人位置的热力值，通过距离衰减算法生成热力图
+ * 每个线程处理一个像素点，遍历所有敌人位置计算热力贡献并累加
+ * 
+ * @param id 线程调度ID，表示当前处理的像素坐标
+ */
 [numthreads(8, 8, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
@@ -13,14 +25,16 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     float2 uv = pixel;
     float heat = 0;
 
+    // 遍历所有敌人位置，计算每个敌人对该像素点的热力贡献
     for (int i = 0; i < enemyCount; i++)
     {
         float2 enemyPos = enemyPositions[i];
         float dist = distance(uv, enemyPos);
         float radius = 20.0;
-        heat += saturate(1.0 - dist / radius);  // linear falloff
+        heat += saturate(1.0 - dist / radius); // linear falloff
     }
 
+    // 将总热力值限制在[0,1]范围内并写入纹理
     heat = saturate(heat);
     heatmapTexture[pixel] = heat;
 }
